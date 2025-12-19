@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGPA Pro Calculator</title>
+    <style>
+        :root {
+            --primary: #6a11cb;
+            --secondary: #2575fc;
+            --bg-gradient: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            --glass: rgba(255, 255, 255, 0.1);
+            --text: #ffffff;
+            --error: #ff4d4d;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            width: 90%;
+            max-width: 600px;
+            margin: 20px;
+        }
+
+        h1 { text-align: center; font-weight: 300; letter-spacing: 2px; margin-bottom: 2rem; }
+
+        .input-group { margin-bottom: 1.5rem; }
+        
+        label { display: block; margin-bottom: 5px; font-size: 0.9rem; opacity: 0.9; }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            box-sizing: border-box;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        /* Highlight invalid inputs in red */
+        input:invalid {
+            border: 2px solid var(--error);
+        }
+
+        .subject-row {
+            display: grid;
+            grid-template-columns: 2fr 1.2fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--primary);
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-top: 10px;
+            text-transform: uppercase;
+        }
+
+        button:hover { background: #e0e0e0; transform: translateY(-2px); }
+
+        .error-msg {
+            color: var(--error);
+            font-size: 0.85rem;
+            margin-top: 5px;
+            display: none;
+            text-align: center;
+            background: rgba(255,255,255,0.9);
+            padding: 5px;
+            border-radius: 5px;
+        }
+
+        #resultArea {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            display: none;
+        }
+
+        .sgpa-badge {
+            font-size: 2.5rem;
+            text-align: center;
+            color: #00ffcc;
+            text-shadow: 0 0 15px rgba(0,255,204,0.6);
+            margin: 15px 0;
+            font-weight: bold;
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>SGPA CALCULATOR</h1>
+    
+    <div id="setupForm">
+        <div class="input-group">
+            <label>Full Name</label>
+            <input type="text" id="userName" placeholder="e.g. Rahul Sharma">
+        </div>
+        <div class="input-group">
+            <label>Branch</label>
+            <input type="text" id="branch" placeholder="e.g. Mechanical Engineering">
+        </div>
+        <div class="input-group">
+            <label>Number of Subjects</label>
+            <input type="number" id="subCount" min="1" max="15" placeholder="Enter total subjects">
+        </div>
+        <button onclick="generateFields()">Next: Enter Marks</button>
+    </div>
+
+    <div id="marksForm" style="display:none;">
+        <div id="subjectInputs"></div>
+        <div id="validationError" class="error-msg">⚠️ Please ensure all marks are between 0 and 100.</div>
+        <button onclick="calculate()">Calculate SGPA</button>
+        <button style="background: transparent; color: white; border: 1px solid white;" onclick="location.reload()">Back</button>
+    </div>
+
+    <div id="resultArea">
+        <h2 id="resName" style="margin-bottom: 5px;"></h2>
+        <p id="resDetails" style="margin-top: 0; opacity: 0.8;"></p>
+        <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.2);">
+        <div class="sgpa-badge" id="sgpaVal"></div>
+        <table id="resTable">
+            <thead>
+                <tr><th>Subject</th><th>Marks</th><th>Grade</th></tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+        <button onclick="location.reload()" style="margin-top: 20px;">Calculate New</button>
+    </div>
+</div>
+
+<script>
+    function generateFields() {
+        const n = document.getElementById('subCount').value;
+        if(n < 1 || n > 20) return alert("Please enter a reasonable number of subjects (1-20)");
+
+        let html = '<div class="subject-row" style="font-weight:bold; margin-bottom:15px;"><span>Subject</span><span>Marks (0-100)</span><span>Credits</span></div>';
+        for(let i=0; i<n; i++) {
+            html += `
+            <div class="subject-row">
+                <input type="text" class="sub-name" placeholder="Name">
+                <input type="number" class="sub-marks" placeholder="0-100" min="0" max="100">
+                <input type="number" class="sub-credits" placeholder="Credits" min="1">
+            </div>`;
+        }
+        document.getElementById('subjectInputs').innerHTML = html;
+        document.getElementById('setupForm').style.display = 'none';
+        document.getElementById('marksForm').style.display = 'block';
+    }
+
+    function getGrade(m) {
+        if(m>=90) return {g:'O', p:10};
+        if(m>=80) return {g:'A+', p:9};
+        if(m>=70) return {g:'A', p:8};
+        if(m>=60) return {g:'B+', p:7};
+        if(m>=50) return {g:'B', p:6};
+        if(m>=40) return {g:'C', p:5};
+        if(m>=35) return {g:'P', p:4};
+        return {g:'F', p:3};
+    }
+
+    function calculate() {
+        const names = document.querySelectorAll('.sub-name');
+        const marks = document.querySelectorAll('.sub-marks');
+        const credits = document.querySelectorAll('.sub-credits');
+        const errorMsg = document.getElementById('validationError');
+        
+        let totalWeightedPoints = 0;
+        let totalCredits = 0;
+        let tableRows = '';
+        let isValid = true;
+
+        // Reset error message
+        errorMsg.style.display = 'none';
+
+        for(let i=0; i<names.length; i++) {
+            let m = parseFloat(marks[i].value);
+            let c = parseFloat(credits[i].value);
+
+            // VALIDATION CHECK
+            if (isNaN(m) || isNaN(c) || m < 0 || m > 100) {
+                isValid = false;
+                marks[i].style.border = "2px solid #ff4d4d";
+            } else {
+                marks[i].style.border = "2px solid transparent";
+                let gradeData = getGrade(m);
+                totalWeightedPoints += (gradeData.p * c);
+                totalCredits += c;
+                tableRows += `<tr><td>${names[i].value || 'Subject '+(i+1)}</td><td>${m}</td><td>${gradeData.g}</td></tr>`;
+            }
+        }
+
+        if(!isValid) {
+            errorMsg.style.display = 'block';
+            return; // Stop the calculation
+        }
+
+        let sgpa = totalWeightedPoints / (totalCredits || 1);
+
+        document.getElementById('resName').innerText = document.getElementById('userName').value || "Student Report";
+        document.getElementById('resDetails').innerText = `Branch: ${document.getElementById('branch').value || "N/A"}`;
+        document.getElementById('sgpaVal').innerText = sgpa.toFixed(2);
+        document.getElementById('tableBody').innerHTML = tableRows;
+        
+        document.getElementById('marksForm').style.display = 'none';
+        document.getElementById('resultArea').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
